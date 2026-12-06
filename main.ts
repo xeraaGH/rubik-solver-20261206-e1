@@ -429,7 +429,7 @@ for (let prev = -1; prev < 6; prev++) {
 const ctx = {
   nodes: 0, cap: Infinity, aborted: false,
   best: null, bestLen: 99, cube: null, inverse: false, faceMap: null,
-  firstSolution: false, p2len: 0,
+  firstSolution: false, p2len: 0, p2LimitFirst: 12,
 };
 
 function recordSolution(path1, d1, path2, d2) {
@@ -522,15 +522,15 @@ function g1Leaf(path1, d1) {
   else if (lb2 < P2_TABLE_DEPTH + 1) lb2 = P2_TABLE_DEPTH + 1;
   const path2 = new Array(24);
   if (ctx.firstSolution) {
-    if (lb2 > 11) return false;
-    if (phase2(corner, ud, sp, 0, 12, -1, lb2, path2)) {
+    if (lb2 > ctx.p2LimitFirst - 1) return false;
+    if (phase2(corner, ud, sp, 0, ctx.p2LimitFirst, -1, lb2, path2)) {
       recordSolution(path1, d1, path2, ctx.p2len);
       return true;
     }
     return ctx.aborted;
   }
   if (d1 + lb2 >= ctx.bestLen) return false;
-  if (phase2(corner, ud, sp, 0, ctx.bestLen - 1 - d1, -1, lb2, path2)) {
+  if (phase2(corner, ud, sp, 0, Math.min(ctx.bestLen - 1 - d1, 18), -1, lb2, path2)) {
     recordSolution(path1, d1, path2, ctx.p2len);
     return ctx.bestLen <= 14;
   }
@@ -603,7 +603,13 @@ function solveCube(facelets) {
   // Quick first solution from the identity view, so a valid answer is
   // always in hand before the improvement passes spend the budget.
   ctx.firstSolution = true;
+  ctx.p2LimitFirst = 12;
   solveView(views[0].cube, false, views[0].faceMap, [8, 9, 10, 11, 12], Infinity);
+  if (!ctx.best) {
+    // Defensive fallback (not seen in testing): accept a longer phase 2.
+    ctx.p2LimitFirst = 18;
+    solveView(views[0].cube, false, views[0].faceMap, [12], ctx.nodes + 3000000);
+  }
   ctx.firstSolution = false;
   // Stage A: shallow phase-1 depth across many views.
   const stageACap = Math.floor(NODE_BUDGET * 0.55);
